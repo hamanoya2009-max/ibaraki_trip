@@ -845,7 +845,7 @@
 
   <!-- ============ SPOTS ============ -->
   <section class="screen" id="screen-spots">
-    <div class="topbar"><h2>立ち寄り先</h2><div class="cnt">5スポット</div></div>
+    <div class="topbar"><h2>立ち寄り先</h2><div class="cnt">6スポット</div></div>
     <div class="spots" id="spots-list"></div>
   </section>
 
@@ -1143,9 +1143,13 @@
       {t:"16:30", r:"", title:"BBQスタート！", icon:"🔥", cat:"bbq", open:true},
     ],
     2: [
+      {t:"〜08:00", title:"宿から徒歩で回転寿司 森田へ", icon:"🚶", cat:"transit"},
+      {t:"08:00", title:"回転寿司 森田で朝ごはん", icon:"🍣", cat:"food", sub:"那珂湊おさかな市場内・森田水産本店1F"},
+      {t:"食後", title:"徒歩で宿に戻る", icon:"🚶", cat:"transit"},
       {t:"09:00", title:"湊の宿 あまね チェックアウト・出発", icon:"🏡", cat:"home"},
       {t:"09:00", r:"10:30", title:"多賀市民会館へ移動", icon:"🚗", cat:"transit", sub:"日立市千石町2-4-20／有料駐車場あり"},
-      {t:"10:30", title:"リハ入り", icon:"🎸", cat:"live"},
+      {t:"10:30", title:"リハ入り（出演メンバーを降ろす）", icon:"🎸", cat:"live"},
+      {t:"10:30", r:"11:00", title:"海鮮茶屋 濱膳へ移動", icon:"🚗", cat:"transit"},
       {t:"11:00", r:"", title:"海鮮茶屋 濱膳で食事（リハ以外のメンバー）", icon:"🍱", cat:"food", open:true, sub:"道の駅 日立おさかなセンター 2F／11:00開店"},
       {t:"〜13:00", title:"多賀市民会館へ戻る", icon:"🚗", cat:"transit"},
       {t:"13:00", title:"開場", icon:"🎫", cat:"live"},
@@ -1173,6 +1177,12 @@
       url:AMANE_BOOKING_URL
     },
     {
+      name:"回転寿司 森田", emoji:"🍣", time:"2日目 8:00〜 朝ごはん",
+      desc:"那珂湊おさかな市場の中にある森田水産本店1階の回転寿司。宿から歩いて行って、食べたら歩いて宿に戻る。",
+      info:"<b>住所</b> 茨城県ひたちなか市湊本町21-7 森田水産本店1F<br><b>営業</b> 8:00〜",
+      url:"https://www.moritasuisan.co.jp/?mode=f2"
+    },
+    {
       name:"多賀市民会館 ホール", emoji:"🎤", time:"2日目 10:30リハ入り／13:00開場／14:00開演",
       desc:"メンバーのライブ会場。13:00開場なので、午前の予定は開場時刻から逆算して。",
       info:"<b>住所</b> 茨城県日立市千石町2-4-20<br><b>アクセス</b> 常磐道「日立南太田IC」から車20分<br><b>駐車場</b> 有料（1時間無料、以降30分100円）",
@@ -1192,6 +1202,7 @@
     {name:"亀有駅（ピックアップ）", emoji:"🚉", lat:35.7664, lng:139.8475, url:gmap("亀有駅"), day:1},
     {name:"大洗海鮮市場", emoji:"🐟", lat:36.3117, lng:140.5808, url:gmap("大洗海鮮市場"), day:1},
     {name:"那珂湊おさかな市場", emoji:"🦀", lat:36.3399, lng:140.5946, url:gmap("那珂湊おさかな市場"), day:1},
+    {name:"回転寿司 森田（朝ごはん）", emoji:"🍣", lat:36.3405, lng:140.5952, url:gmap("回転寿司 森田 ひたちなか市湊本町21-7"), day:2},
     {name:"多賀市民会館（ライブ）", emoji:"🎤", lat:36.5410, lng:140.6460, url:gmap("多賀市民会館 日立市千石町2-4-20"), day:2},
     {name:"濱膳（日立おさかなセンター）", emoji:"🍱", lat:36.4975, lng:140.6230, url:gmap("道の駅 日立おさかなセンター"), day:2},
   ];
@@ -1389,7 +1400,7 @@
 
   // ---------------- 最新版チェック ----------------
   // 更新をプッシュするときは APP_VERSION と version.json の version を同じ値に上げる
-  const APP_VERSION = '2026112101';
+  const APP_VERSION = '2026112401';
   async function checkLatestVersion(){
     if(expenseEditMode) return; // 使用金額の編集中は再読み込みしない
     try{
