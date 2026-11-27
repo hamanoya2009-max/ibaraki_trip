@@ -34,6 +34,8 @@
   *{box-sizing:border-box;}
   .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
   html,body{margin:0;padding:0;}
+  /* iPhoneが文章の文字を自動で拡大しないようにする */
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
   body{
     background:linear-gradient(180deg,#06204A 0%, #04132B 35%, #010814 100%);
     background-attachment:fixed;
@@ -330,9 +332,10 @@
   .expense-summary span{color:var(--lantern);margin-left:4px;}
   .expense-summary{flex-direction:column;gap:8px;}
   .expense-summary .sum-split{
-    display:flex;justify-content:space-between;
+    display:flex;justify-content:flex-end;align-items:baseline;gap:8px;
     padding-top:8px;border-top:1px dashed rgba(255,227,107,0.35);
   }
+  .expense-summary .sum-sep{color:var(--ink-soft);font-weight:400;}
   .budget-box .val-split{font-size:11.5px;color:var(--ink);margin-top:3px;white-space:nowrap;}
   .budget-box .val-split span{font-family:'Hachi Maru Pop',cursive;font-size:13px;color:#fff;text-shadow:0 0 8px rgba(60,240,255,0.6);}
   .expense-group-title{
@@ -899,6 +902,7 @@
       <div class="sum-total">合計<span id="exp-total-2">…</span></div>
       <div class="sum-split">
         <div>健吾くん<span id="exp-kengo-2">…</span></div>
+        <div class="sum-sep">/</div>
         <div>他の5人<span id="exp-five-2">…</span></div>
       </div>
     </div>
@@ -961,7 +965,11 @@
   let expenseLoaded = false;
   let expenseLoading = false;
 
-  function yen(n){ return '¥' + Math.round(Number(n)||0).toLocaleString('ja-JP'); }
+  // マイナスは「-¥956」の形で表示する
+  function yen(n){
+    const v = Math.round(Number(n)||0);
+    return (v < 0 ? '-¥' : '¥') + Math.abs(v).toLocaleString('ja-JP');
+  }
   function parseExpense(e){
     const label = String(e.label || '');
     if(label.startsWith(FIVE_MARK)){
@@ -1479,7 +1487,7 @@
 
   // ---------------- 最新版チェック ----------------
   // 更新をプッシュするときは APP_VERSION と version.json の version を同じ値に上げる
-  const APP_VERSION = '2026112701';
+  const APP_VERSION = '2026112702';
   async function checkLatestVersion(){
     if(expenseEditMode) return; // 使用金額の編集中は再読み込みしない
     try{
