@@ -328,6 +328,34 @@
     font-weight:700;
   }
   .expense-summary span{color:var(--lantern);margin-left:4px;}
+  .expense-summary{flex-direction:column;gap:8px;}
+  .expense-summary .sum-split{
+    display:flex;justify-content:space-between;
+    padding-top:8px;border-top:1px dashed rgba(255,227,107,0.35);
+  }
+  .budget-box .val-split{font-size:11.5px;color:var(--ink);margin-top:3px;white-space:nowrap;}
+  .budget-box .val-split span{font-family:'Hachi Maru Pop',cursive;font-size:13px;color:#fff;text-shadow:0 0 8px rgba(60,240,255,0.6);}
+  .expense-group-title{
+    margin:6px 4px 0;
+    font-family:'Hachi Maru Pop',cursive;
+    font-size:12.5px;
+    color:var(--lantern);
+  }
+  .expense-group-title.five{color:var(--mint);}
+  .expense-row .exp-badge{
+    flex-shrink:0;font-size:10px;font-weight:700;
+    padding:2px 7px;border-radius:10px;
+    border:1px solid var(--mint);color:var(--mint);
+  }
+  .expense-row .exp-split{
+    width:40px;height:34px;flex-shrink:0;
+    border-radius:8px;
+    border:1px solid rgba(60,240,255,0.6);
+    background:#04132B;color:var(--cyan);
+    font-size:12px;font-weight:700;cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .expense-row .exp-split.five{border-color:var(--mint);color:#04132B;background:var(--mint);}
   .expense-list{padding:0 20px 8px;display:flex;flex-direction:column;gap:8px;}
   .expense-row{
     display:flex;
@@ -359,7 +387,7 @@
     font-size:16px;font-family:inherit;background:#04132B;color:var(--ink);
   }
   .expense-row input[type="number"]{
-    width:96px;
+    width:84px;
     border:1px solid rgba(60,240,255,0.35);
     border-radius:8px;padding:7px 8px;
     font-size:16px;font-family:inherit;text-align:right;background:#04132B;color:var(--ink);
@@ -784,7 +812,8 @@
       </div>
       <div class="budget-box">
         <div class="lbl">1人あたり</div>
-        <div class="val" id="budget-per-val">…</div>
+        <div class="val-split">健吾くん <span id="budget-kengo-val">…</span></div>
+        <div class="val-split">他の5人 <span id="budget-five-val">…</span></div>
       </div>
       <button class="budget-box budget-detail-btn" data-goto="expenses">詳細</button>
     </div>
@@ -867,14 +896,17 @@
     </div>
     <div class="expense-status" id="expense-status"></div>
     <div class="expense-summary">
-      <div>合計<span id="exp-total-2">…</span></div>
-      <div>1人あたり<span id="exp-per-2">…</span></div>
+      <div class="sum-total">合計<span id="exp-total-2">…</span></div>
+      <div class="sum-split">
+        <div>健吾くん<span id="exp-kengo-2">…</span></div>
+        <div>他の5人<span id="exp-five-2">…</span></div>
+      </div>
     </div>
     <div class="expense-list" id="expense-list"></div>
     <div class="expense-edit-controls" id="expense-edit-controls" style="display:none;">
       <button id="expense-add-btn">＋ 費目を追加</button>
     </div>
-    <div class="expense-hint">金額は税込で入力してください。<br>繰越金などのマイナスは「±」で切り替えできます。<br>1人あたりは6人で割った金額です。</div>
+    <div class="expense-hint">金額は税込で入力してください。<br>繰越金などのマイナスは「±」で切り替えできます。<br>費目は6人で割ります。<br>「5人」にした費目は健吾くん以外の5人で割ります。</div>
     <div class="note-block" style="margin:0 20px 20px;text-align:center;">
       宿泊費はももさんが立替済みなので、<br>1人<b style="font-size:15px;">¥6,500</b>をももさんに直接支払って下さい<br><span style="font-size:11px;">※ライブのチケット代¥2,000は当日会場で各自お支払い下さい</span>
     </div>
@@ -922,14 +954,30 @@
   // ---------------- Expenses (shared via Google Apps Script) ----------------
   const EXP_API_URL = 'https://script.google.com/macros/s/AKfycbyKLEcqNT-BdWf1alTTi3Lq5H2o4N4oXgnyHeQcF3RJBuMnTcxTdQyDt_1538OviHA7/exec';
   const EXP_PEOPLE = 6;
+  // 5人割り（健吾くん以外）の費目は、スプレッドシート上の費目名の先頭にこの目印を付けて保存する
+  const FIVE_MARK = '[5人]';
   let expenses = [];
   let expenseEditMode = false;
   let expenseLoaded = false;
   let expenseLoading = false;
 
   function yen(n){ return '¥' + Math.round(Number(n)||0).toLocaleString('ja-JP'); }
-  function expTotal(){ return expenses.reduce((s,e) => s + (Number(e.amount)||0), 0); }
-  function expPerPerson(){ return Math.round(expTotal()/EXP_PEOPLE); }
+  function parseExpense(e){
+    const label = String(e.label || '');
+    if(label.startsWith(FIVE_MARK)){
+      return Object.assign({}, e, { label: label.slice(FIVE_MARK.length).trimStart(), five: true });
+    }
+    return Object.assign({}, e, { label, five: false });
+  }
+  function rawLabel(e){ return (e.five ? FIVE_MARK : '') + (e.label || ''); }
+  function sumOf(list){ return list.reduce((s,e) => s + (Number(e.amount)||0), 0); }
+  function expTotal(){ return sumOf(expenses); }
+  function expSixTotal(){ return sumOf(expenses.filter(e => !e.five)); }
+  function expFiveTotal(){ return sumOf(expenses.filter(e => e.five)); }
+  // 健吾くん：6人割りの費目だけ負担
+  function expKengo(){ return Math.round(expSixTotal()/EXP_PEOPLE); }
+  // 他の5人：6人割りの分＋5人割りの分
+  function expOthers(){ return Math.round(expSixTotal()/EXP_PEOPLE + expFiveTotal()/(EXP_PEOPLE-1)); }
 
   function setExpenseStatus(msg){
     const el = document.getElementById('expense-status');
@@ -938,16 +986,20 @@
 
   function renderBudgetHome(){
     const t = document.getElementById('budget-total-val');
-    const p = document.getElementById('budget-per-val');
+    const k = document.getElementById('budget-kengo-val');
+    const f = document.getElementById('budget-five-val');
     if(t) t.textContent = yen(expTotal());
-    if(p) p.textContent = yen(expPerPerson());
+    if(k) k.textContent = yen(expKengo());
+    if(f) f.textContent = yen(expOthers());
   }
 
   function updateExpenseTotalsOnly(){
     const t = document.getElementById('exp-total-2');
-    const p = document.getElementById('exp-per-2');
+    const k = document.getElementById('exp-kengo-2');
+    const f = document.getElementById('exp-five-2');
     if(t) t.textContent = yen(expTotal());
-    if(p) p.textContent = yen(expPerPerson());
+    if(k) k.textContent = yen(expKengo());
+    if(f) f.textContent = yen(expOthers());
     renderBudgetHome();
   }
 
@@ -972,7 +1024,7 @@
     try{
       const res = await fetch(EXP_API_URL);
       const data = await res.json();
-      expenses = data.expenses || [];
+      expenses = (data.expenses || []).map(parseExpense);
       expenseLoaded = true;
       setExpenseStatus('');
     }catch(err){
@@ -1000,6 +1052,7 @@
         list.innerHTML = expenses.map((e,i) => `
           <div class="expense-row">
             <input type="text" value="${(e.label||'').replace(/"/g,'&quot;')}" data-idx="${i}" data-field="label" placeholder="費目名（例：高速代）">
+            <button class="exp-split${e.five ? ' five' : ''}" data-idx="${i}" aria-label="6人割り・5人割り切替">${e.five ? '5人' : '6人'}</button>
             <button class="exp-sign${Number(e.amount) < 0 ? ' neg' : ''}" data-idx="${i}" aria-label="プラスマイナス切替">±</button>
             <input type="number" class="${Number(e.amount) < 0 ? 'neg' : ''}" value="${e.amount||0}" data-idx="${i}" data-field="amount" placeholder="0" inputmode="numeric">
             <button class="exp-del" data-idx="${i}" aria-label="削除">✕</button>
@@ -1017,12 +1070,22 @@
       } else if(expenses.length === 0){
         list.innerHTML = '<div class="expense-empty">まだ費目がありません</div>';
       } else {
-        list.innerHTML = expenses.map(e => `
+        const rowHtml = e => `
           <div class="expense-row">
             <div class="exp-label">${e.label || '(名称未設定)'}</div>
+            ${e.five ? '<div class="exp-badge">5人</div>' : ''}
             <div class="exp-amount${Number(e.amount) < 0 ? ' neg' : ''}">${yen(e.amount)}</div>
           </div>
-        `).join('');
+        `;
+        const six = expenses.filter(e => !e.five);
+        const five = expenses.filter(e => e.five);
+        let html = `<div class="expense-group-title">みんなで（6人割り）</div>`;
+        html += six.length ? six.map(rowHtml).join('') : '<div class="expense-empty">まだ費目がありません</div>';
+        if(five.length){
+          html += `<div class="expense-group-title five">リハ〜ライブ中（健吾くん以外の5人割り）</div>`;
+          html += five.map(rowHtml).join('');
+        }
+        list.innerHTML = html;
       }
     }
   }
@@ -1048,7 +1111,23 @@
     const item = expenses[idx];
     if(!item || !item.id) return; // 追加処理がまだ完了していない行はスキップ
     setExpenseStatus('保存中…');
-    await apiCall('update', { id:item.id, label:item.label, amount:item.amount });
+    await apiCall('update', { id:item.id, label:rawLabel(item), amount:item.amount });
+    setExpenseStatus('');
+  });
+
+  // 6人／5人 ボタン：健吾くん以外の5人で割る費目を切り替えて保存
+  document.getElementById('expense-list').addEventListener('click', async (ev) => {
+    if(!ev.target.classList.contains('exp-split')) return;
+    const idx = Number(ev.target.dataset.idx);
+    const item = expenses[idx];
+    if(!item) return;
+    item.five = !item.five;
+    ev.target.classList.toggle('five', item.five);
+    ev.target.textContent = item.five ? '5人' : '6人';
+    updateExpenseTotalsOnly();
+    if(!item.id) return; // 追加処理がまだ完了していない行はスキップ
+    setExpenseStatus('保存中…');
+    await apiCall('update', { id:item.id, label:rawLabel(item), amount:item.amount });
     setExpenseStatus('');
   });
 
@@ -1068,7 +1147,7 @@
     updateExpenseTotalsOnly();
     if(!item.id) return; // 追加処理がまだ完了していない行はスキップ
     setExpenseStatus('保存中…');
-    await apiCall('update', { id:item.id, label:item.label, amount:item.amount });
+    await apiCall('update', { id:item.id, label:rawLabel(item), amount:item.amount });
     setExpenseStatus('');
   });
 
@@ -1090,7 +1169,7 @@
     setExpenseStatus('追加中…');
     const res = await apiCall('add', { label:'', amount:0 });
     setExpenseStatus('');
-    expenses.push({ id: res.id, label:'', amount:0 });
+    expenses.push({ id: res.id, label:'', amount:0, five:false });
     renderExpenseScreen();
     const rows = document.querySelectorAll('#expense-list input[data-field="label"]');
     const last = rows[rows.length-1];
@@ -1400,7 +1479,7 @@
 
   // ---------------- 最新版チェック ----------------
   // 更新をプッシュするときは APP_VERSION と version.json の version を同じ値に上げる
-  const APP_VERSION = '2026112401';
+  const APP_VERSION = '2026112701';
   async function checkLatestVersion(){
     if(expenseEditMode) return; // 使用金額の編集中は再読み込みしない
     try{
