@@ -350,6 +350,21 @@
     padding:2px 7px;border-radius:10px;
     border:1px solid var(--mint);color:var(--mint);
   }
+  /* 編集モード：1段目に費目名、2段目に切替ボタンと金額 */
+  .expense-row .exp-edit-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;}
+  .expense-row .exp-edit-body input[type="text"]{width:100%;}
+  .expense-row .exp-edit-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;}
+  .expense-row .exp-edit-controls input[type="number"]{flex:1;min-width:0;}
+  .expense-row .exp-move{display:flex;flex-direction:column;gap:6px;flex-shrink:0;}
+  .expense-row .exp-move-btn{
+    width:28px;height:34px;padding:0;
+    border-radius:5px;
+    border:1px solid rgba(143,168,255,0.6);
+    background:#04132B;color:var(--lilac);
+    font-size:12px;line-height:1;cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .expense-row .exp-move-btn:disabled{opacity:.25;cursor:default;}
   .expense-row .exp-split{
     width:40px;height:34px;flex-shrink:0;
     border-radius:8px;
@@ -970,14 +985,37 @@
     const v = Math.round(Number(n)||0);
     return (v < 0 ? '-¥' : '¥') + Math.abs(v).toLocaleString('ja-JP');
   }
+  // 並び順は費目名の先頭に [#番号] の目印を付けて保存する（例：[#2][5人]高速代）
+  const ORDER_RE = /^\[#(\d+)\]/;
   function parseExpense(e){
-    const label = String(e.label || '');
-    if(label.startsWith(FIVE_MARK)){
-      return Object.assign({}, e, { label: label.slice(FIVE_MARK.length).trimStart(), five: true });
+    let label = String(e.label || '');
+    let order = null;
+    const m = label.match(ORDER_RE);
+    if(m){
+      order = Number(m[1]);
+      label = label.slice(m[0].length);
     }
-    return Object.assign({}, e, { label, five: false });
+    let five = false;
+    if(label.startsWith(FIVE_MARK)){
+      five = true;
+      label = label.slice(FIVE_MARK.length).trimStart();
+    }
+    return Object.assign({}, e, { label, five, order });
   }
-  function rawLabel(e){ return (e.five ? FIVE_MARK : '') + (e.label || ''); }
+  function rawLabel(e){
+    return (e.order != null ? `[#${e.order}]` : '') + (e.five ? FIVE_MARK : '') + (e.label || '');
+  }
+  // 番号付きの費目を番号順に、番号なし（新しく追加した費目など）はその後ろに元の順で並べる
+  function sortExpenses(list){
+    return list
+      .map((e, i) => ({ e, i }))
+      .sort((a, b) => {
+        const ao = a.e.order != null ? a.e.order : Infinity;
+        const bo = b.e.order != null ? b.e.order : Infinity;
+        return ao !== bo ? ao - bo : a.i - b.i;
+      })
+      .map(x => x.e);
+  }
   function sumOf(list){ return list.reduce((s,e) => s + (Number(e.amount)||0), 0); }
   function expTotal(){ return sumOf(expenses); }
   function expSixTotal(){ return sumOf(expenses.filter(e => !e.five)); }
@@ -1032,7 +1070,7 @@
     try{
       const res = await fetch(EXP_API_URL);
       const data = await res.json();
-      expenses = (data.expenses || []).map(parseExpense);
+      expenses = sortExpenses((data.expenses || []).map(parseExpense));
       expenseLoaded = true;
       setExpenseStatus('');
     }catch(err){
@@ -1059,11 +1097,19 @@
       } else {
         list.innerHTML = expenses.map((e,i) => `
           <div class="expense-row">
-            <input type="text" value="${(e.label||'').replace(/"/g,'&quot;')}" data-idx="${i}" data-field="label" placeholder="費目名（例：高速代）">
-            <button class="exp-split${e.five ? ' five' : ''}" data-idx="${i}" aria-label="6人割り・5人割り切替">${e.five ? '5人' : '6人'}</button>
-            <button class="exp-sign${Number(e.amount) < 0 ? ' neg' : ''}" data-idx="${i}" aria-label="プラスマイナス切替">±</button>
-            <input type="number" class="${Number(e.amount) < 0 ? 'neg' : ''}" value="${e.amount||0}" data-idx="${i}" data-field="amount" placeholder="0" inputmode="numeric">
-            <button class="exp-del" data-idx="${i}" aria-label="削除">✕</button>
+            <div class="exp-move">
+              <button class="exp-move-btn" data-idx="${i}" data-dir="-1" aria-label="上へ" ${i === 0 ? 'disabled' : ''}>▲</button>
+              <button class="exp-move-btn" data-idx="${i}" data-dir="1" aria-label="下へ" ${i === expenses.length - 1 ? 'disabled' : ''}>▼</button>
+            </div>
+            <div class="exp-edit-body">
+              <input type="text" value="${(e.label||'').replace(/"/g,'&quot;')}" data-idx="${i}" data-field="label" placeholder="費目名（例：高速代）">
+              <div class="exp-edit-controls">
+                <button class="exp-split${e.five ? ' five' : ''}" data-idx="${i}" aria-label="6人割り・5人割り切替">${e.five ? '5人' : '6人'}</button>
+                <button class="exp-sign${Number(e.amount) < 0 ? ' neg' : ''}" data-idx="${i}" aria-label="プラスマイナス切替">±</button>
+                <input type="number" class="${Number(e.amount) < 0 ? 'neg' : ''}" value="${e.amount||0}" data-idx="${i}" data-field="amount" placeholder="0" inputmode="numeric">
+                <button class="exp-del" data-idx="${i}" aria-label="削除">✕</button>
+              </div>
+            </div>
           </div>
         `).join('');
       }
@@ -1120,6 +1166,28 @@
     if(!item || !item.id) return; // 追加処理がまだ完了していない行はスキップ
     setExpenseStatus('保存中…');
     await apiCall('update', { id:item.id, label:rawLabel(item), amount:item.amount });
+    setExpenseStatus('');
+  });
+
+  // ▲▼ ボタン：並び順を入れ替えて、番号が変わった費目だけ保存
+  document.getElementById('expense-list').addEventListener('click', async (ev) => {
+    const btn = ev.target.closest('.exp-move-btn');
+    if(!btn || btn.disabled) return;
+    const idx = Number(btn.dataset.idx);
+    const to = idx + Number(btn.dataset.dir);
+    if(to < 0 || to >= expenses.length) return;
+    [expenses[idx], expenses[to]] = [expenses[to], expenses[idx]];
+    const changed = [];
+    expenses.forEach((e, k) => {
+      if(e.order !== k + 1){
+        e.order = k + 1;
+        if(e.id) changed.push(e);
+      }
+    });
+    renderExpenseScreen();
+    if(changed.length === 0) return;
+    setExpenseStatus('保存中…');
+    await Promise.all(changed.map(e => apiCall('update', { id:e.id, label:rawLabel(e), amount:e.amount })));
     setExpenseStatus('');
   });
 
@@ -1487,7 +1555,7 @@
 
   // ---------------- 最新版チェック ----------------
   // 更新をプッシュするときは APP_VERSION と version.json の version を同じ値に上げる
-  const APP_VERSION = '2026112801';
+  const APP_VERSION = '2026112901';
   async function checkLatestVersion(){
     if(expenseEditMode) return; // 使用金額の編集中は再読み込みしない
     try{
